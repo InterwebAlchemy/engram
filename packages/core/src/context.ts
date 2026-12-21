@@ -5,6 +5,17 @@ const INITIAL_CORRECTION_FACTOR = 1;
 const CALIBRATION_PREVIOUS_WEIGHT = 0.8;
 const CALIBRATION_CURRENT_WEIGHT = 0.2;
 
+const SECTION_SEPARATOR = '\n\n';
+
+function renderSection({ label, content }: Pick<ContextSection, 'label' | 'content'>): string {
+  return `### ${label}\n${content}`;
+}
+
+/** Render sections the way context load emits them; token budgets are measured against this form. */
+export function renderContextSections(sections: ContextSection[]): string {
+  return sections.map(renderSection).join(SECTION_SEPARATOR);
+}
+
 interface SectionEntry extends ContextSection {
   estimatedTokens: number;
 }
@@ -39,7 +50,8 @@ export class ContextBuilder {
       label,
       content,
       priority,
-      estimatedTokens: this.estimateTokens(content),
+      // Count the heading and separator too, so the budget covers what the model receives.
+      estimatedTokens: this.estimateTokens(`${renderSection({ label, content })}${SECTION_SEPARATOR}`),
     };
     if (existing === -1) {
       this.sections.push(entry);
