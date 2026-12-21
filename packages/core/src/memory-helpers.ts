@@ -110,6 +110,15 @@ function truncateBlockTokens(text: string, maxTokens: number): string {
   return `${truncated.trimEnd()}${ELLIPSIS}`;
 }
 
+function headingLevel(line: string): number | null {
+  return ANY_HEADING_PATTERN.test(line) ? line.trimStart().search(/[^#]/u) : null;
+}
+
+/**
+ * Extract the body under the first heading matching `headingPattern`. The section
+ * runs until the next heading of the same or a higher level, so nested
+ * sub-headings stay part of the body.
+ */
 export function extractSectionBody(content: string, headingPattern: RegExp): string | null {
   const lines = normalizeNoteContent(content).split('\n');
   const { length: lineCount } = lines;
@@ -119,9 +128,11 @@ export function extractSectionBody(content: string, headingPattern: RegExp): str
       continue;
     }
 
+    const sectionLevel = headingLevel(line) ?? 1;
     let endIndex = lineCount;
     for (let cursor = index + 1; cursor < lineCount; cursor += 1) {
-      if (ANY_HEADING_PATTERN.test(lines[cursor] ?? '')) {
+      const level = headingLevel(lines[cursor] ?? '');
+      if (level !== null && level <= sectionLevel) {
         endIndex = cursor;
         break;
       }

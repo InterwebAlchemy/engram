@@ -33,6 +33,7 @@ import {
 } from './args.js';
 import { renderBootstrapScratch } from '../scratch-helpers.js';
 import { buildMemoryFrontmatterUpdates, buildMemoryMetaUpdates } from './memory-update-helpers.js';
+import { renderContextSections } from '../context.js';
 import { estimateTokens, truncateToTokens } from '../tokenizer.js';
 
 const MEMORY_ACTIONS = ['store', 'read', 'update', 'search', 'list', 'archive', 'restore'] as const;
@@ -94,19 +95,18 @@ export async function handleContextTool(
 ): Promise<ToolResponse> {
   requireEnumArg(args, 'action', ['load'] as const);
   const threadId = optionalStringArg(args, 'thread_id');
+  const reminder = buildCheckpointReminder(threadId);
+  const tokenBudget = optionalNumberArg(args, 'token_budget') ?? DEFAULT_CONTEXT_TOKEN_BUDGET;
   const sections = await manager.getContext(
     requireStringArg(args, 'query'),
-    { max: optionalNumberArg(args, 'token_budget') ?? DEFAULT_CONTEXT_TOKEN_BUDGET },
+    { max: tokenBudget - estimateTokens(reminder) },
     threadId,
   );
   if (sections.length === 0) {
     return textResult('No context found.');
   }
 
-  const contextText = sections
-    .map((section) => `### ${section.label}\n${section.content}`)
-    .join('\n\n');
-  return textResult(`${contextText}\n\n${buildCheckpointReminder(threadId)}`);
+  return textResult(`${renderContextSections(sections)}\n\n${reminder}`);
 }
 
 export async function handleNoteTool(
